@@ -1,30 +1,72 @@
-// exam-guard.js - Blokir akses jika tidak dibuka dari aplikasi Exam Browser
+// exam-guard.js - Deteksi Mutakhir untuk CEB CBT EXAM & Exam Browser
 (function () {
-  // Daftar kata kunci User-Agent Exam Browser yang diizinkan
+  // 1. Kata kunci User-Agent (tambahkan string unik CEB CBT EXAM jika perlu)
   const ALLOWED_KEYWORDS = [
-    "SEB",               // Safe Exam Browser
-    "SafeExamBrowser",
-    "ExamBrowser",
-    "Exambro",
-    "ExamView",
-    "LockDownBrowser",
-    "cbt"                // Tambahkan keyword custom sekolah jika ada
+    "ceb",
+    "cebcbt",
+    "ceb cbt",
+    "cbt",
+    "exam",
+    "exambro",
+    "exambrowser",
+    "seb",
+    "safeexambrowser",
+    "lockdownbrowser",
+    "examview",
+    "android cbt"
   ];
 
-  // Mode uji coba: tambahkan ?dev=1 di URL jika ingin mengetes dari browser biasa
-  // HAPUS atau ubah jadi false saat ujian berlangsung!
+  // 2. Deteksi apakah dibuka di dalam WebView Android/iOS (umumnya dipakai CEB CBT EXAM)
+  // Ubah ke false jika tidak ingin mengizinkan WebView aplikasi lain (seperti WhatsApp/IG)
+  const ALLOW_ANDROID_WEBVIEW = true;
+
+  // 3. Blokir browser umum yang jelas bukan Exam Browser (kecuali ada keyword Exam/CEB)
+  const BLOCKED_IN_APP = [
+    "whatsapp",
+    "instagram",
+    "fban",
+    "fbav",
+    "tiktok",
+    "telegram",
+    "line/"
+  ];
+
+  // 4. Bypass pengujian (ubah ke false saat ujian berlangsung!)
   const ALLOW_DEV_BYPASS = true;
   const params = new URLSearchParams(window.location.search);
   if (ALLOW_DEV_BYPASS && params.get("dev") === "1") {
     return;
   }
 
-  const ua = (navigator.userAgent || "").toLowerCase();
-  const isExamBrowser = ALLOWED_KEYWORDS.some((kw) =>
-    ua.includes(kw.toLowerCase())
+  // 5. Opsional: Jika CEB CBT EXAM disetting membuka URL khusus misal login.html?from=ceb
+  const hasExamParam = params.get("from") === "ceb";
+
+  const rawUA = navigator.userAgent || "";
+  const ua = rawUA.toLowerCase();
+
+  const matchesKeyword = ALLOWED_KEYWORDS.some((kw) => ua.includes(kw));
+  const isBlockedInApp = BLOCKED_IN_APP.some((kw) => ua.includes(kw));
+
+  // Ciri khas Android WebView: ada "; wv)" atau "version/x.x" tanpa browser penuh
+  const isAndroidWV = /\bwv\b/.test(ua) || (ua.includes("android") && ua.includes("version/") && !ua.includes("opr/"));
+
+  // Cek apakah ada object JS bridge bawaan aplikasi Exam/WebView
+  const hasNativeBridge = Boolean(
+    window.Android ||
+    window.ExamBrowser ||
+    window.CEB ||
+    window.CBT ||
+    window.webkit?.messageHandlers
   );
 
-  if (!isExamBrowser) {
+  // Lolos jika: ada param ?from=ceb, ATAU ada keyword, ATAU ada bridge, ATAU WebView (selama bukan sosmed)
+  const isAllowed =
+    hasExamParam ||
+    matchesKeyword ||
+    hasNativeBridge ||
+    (ALLOW_ANDROID_WEBVIEW && isAndroidWV && !isBlockedInApp);
+
+  if (!isAllowed) {
     document.open();
     document.write(`
       <!DOCTYPE html>
@@ -41,24 +83,33 @@
             padding: 20px; color: #0f172a;
           }
           .box {
-            max-width: 440px; background: #fff; padding: 28px;
+            max-width: 460px; width: 100%; background: #fff; padding: 28px;
             border-radius: 12px; border: 1px solid #e2e8f0;
             text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
           }
-          h1 { color: #dc2626; font-size: 1.4rem; margin-bottom: 10px; }
-          p { color: #475569; font-size: 0.95rem; line-height: 1.5; }
-          code {
-            display: block; margin-top: 14px; padding: 10px;
-            background: #f8fafc; border-radius: 8px;
-            font-size: 0.75rem; color: #64748b; word-break: break-all;
+          h1 { color: #dc2626; font-size: 1.35rem; margin-bottom: 10px; }
+          p { color: #475569; font-size: 0.92rem; line-height: 1.5; }
+          .ua-box {
+            margin-top: 14px; padding: 10px; background: #f8fafc;
+            border: 1px solid #e2e8f0; border-radius: 8px;
+            font-size: 0.72rem; color: #475569; word-break: break-all;
+            text-align: left; font-family: monospace;
+          }
+          button {
+            margin-top: 12px; padding: 8px 14px; border: none;
+            border-radius: 8px; background: #2563eb; color: #fff;
+            font-weight: 600; cursor: pointer; font-size: 0.85rem;
           }
         </style>
       </head>
       <body>
         <div class="box">
           <h1>Akses Diblokir</h1>
-          <p>Halaman ujian ini <b>hanya dapat dibuka melalui aplikasi Exam Browser</b> resmi. Silakan tutup browser ini dan buka kembali lewat aplikasi Exam.</p>
-          <code>User-Agent terdeteksi:<br>${navigator.userAgent}</code>
+          <p>Halaman ujian ini <b>hanya dapat dibuka melalui aplikasi CEB CBT EXAM</b>. Tutup browser ini dan buka kembali lewat aplikasi Exam.</p>
+          <div class="ua-box" id="uaText">${rawUA}</div>
+          <button onclick="navigator.clipboard.writeText(document.getElementById('uaText').textContent).then(()=>alert('User-Agent disalin!'))">
+            Salin User-Agent
+          </button>
         </div>
       </body>
       </html>
