@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login Murid - Ujian Sekolah</title>
   <link rel="stylesheet" href="style.css">
-  <script src="exam-guard.js"></script>
-  
 </head>
 <body>
   <div class="auth-wrapper">
@@ -41,6 +39,10 @@
 
   <script type="module">
     import { db, ref, get, child } from "./firebase-config.js";
+    import { aktifkanGuardBrowser } from "./browser-guard.js";
+
+    // Jalankan pelaporan & pemblokiran realtime
+    aktifkanGuardBrowser();
 
     const form = document.getElementById("loginForm");
     const alertBox = document.getElementById("alertBox");
